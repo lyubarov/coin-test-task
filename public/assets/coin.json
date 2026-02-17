@@ -1,0 +1,63 @@
+{
+  "frames": {
+    "tails.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 239,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 22,
+        "y": 19,
+        "w": 239,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 282,
+        "h": 274
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "heads.png": {
+      "frame": {
+        "x": 239,
+        "y": 0,
+        "w": 238,
+        "h": 238
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 17,
+        "y": 15,
+        "w": 238,
+        "h": 238
+      },
+      "sourceSize": {
+        "w": 277,
+        "h": 267
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  },
+  "meta": {
+    "app": "http://free-tex-packer.com",
+    "version": "0.6.7",
+    "image": "coin.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 477,
+      "h": 238
+    },
+    "scale": 1
+  }
+}
