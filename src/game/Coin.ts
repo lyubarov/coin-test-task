@@ -9,8 +9,11 @@ export class Coin extends PIXI.Container {
   private currentSide: CoinSideType = CoinSide.HEADS;
   private isFlipping: boolean = false;
   private targetSide: CoinSideType = CoinSide.HEADS;
-  private flipStartTime: number = 0;
   private flipResolve: (() => void) | null = null;
+  private isFinalizingFlip: boolean = false;
+  private finishStartTime: number = 0;
+  private currentRotation: number = 0;
+  private flipStartTime: number = 0;
 
   constructor() {
     super();
@@ -51,6 +54,7 @@ export class Coin extends PIXI.Container {
   async flip(targetSide: CoinSideType): Promise<void> {
     this.targetSide = targetSide;
     this.isFlipping = true;
+    this.isFinalizingFlip = false;
     this.flipStartTime = Date.now();
 
     SoundManager.play("flip");
@@ -60,56 +64,105 @@ export class Coin extends PIXI.Container {
     });
   }
 
-  update(_delta: number): void {
+  finishFlip(): void {
+    if (this.isFlipping && !this.isFinalizingFlip) {
+      this.isFinalizingFlip = true;
+      this.finishStartTime = Date.now();
+    }
+  }
+
+  setTargetSide(side: CoinSideType): void {
+    this.targetSide = side;
+  }
+
+  update(delta: number): void {
     if (!this.isFlipping) return;
 
+    const SPIN_SPEED = 0.2;
+    const FINALIZE_DURATION = 1200;
+    const BOUNCE_DURATION = 600;
+
     const elapsed = Date.now() - this.flipStartTime;
-    const progress = Math.min(elapsed / COIN_CONFIG.FLIP_DURATION, 1);
-
-    this.updateFlipAnimation(progress);
-
-    if (progress >= 1) {
-      this.isFlipping = false;
-      this.currentSide = this.targetSide;
-      this.coinSprite.y = 0;
-
-      if (this.flipResolve) {
-        this.flipResolve();
-        this.flipResolve = null;
-      }
-    }
-  }
-
-  private updateFlipAnimation(progress: number): void {
-    const easeProgress = this.easeInOutCubic(progress);
-    const totalRotations = COIN_CONFIG.FLIP_ROTATIONS * Math.PI * 2;
-    const rotation = easeProgress * totalRotations;
-
-    const scaleX = Math.cos(rotation);
-
-    let displaySide: CoinSide;
-
-    if (progress > 0.9) {
-      displaySide = this.targetSide;
-    } else if (Math.abs(scaleX) < 0.1) {
-      displaySide = Math.sin(rotation) > 0 ? CoinSide.HEADS : CoinSide.TAILS;
-    } else {
-      displaySide =
-        scaleX > 0
-          ? this.currentSide
-          : this.currentSide === CoinSide.HEADS
-            ? CoinSide.TAILS
-            : CoinSide.HEADS;
-    }
-
-    const bounceHeight = Math.sin(progress * Math.PI) * 60;
+    const bounceProgress = Math.min(elapsed / BOUNCE_DURATION, 1);
+    const bounceHeight = Math.sin(bounceProgress * Math.PI) * 60;
     this.coinSprite.y = -bounceHeight;
 
-    this.updateCoinDisplay(displaySide, scaleX || 0.1);
-  }
+    if (this.isFinalizingFlip) {
+      const finishElapsed = Date.now() - this.finishStartTime;
+      const finishProgress = Math.min(finishElapsed / FINALIZE_DURATION, 1);
 
-  private easeInOutCubic(t: number): number {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const targetRotation = this.targetSide === CoinSide.HEADS ? 0 : Math.PI;
+
+      if (finishProgress < 0.7) {
+        const slowDownFactor = 1 - (finishProgress / 0.7) * 0.8;
+        this.currentRotation += SPIN_SPEED * delta * slowDownFactor;
+      } else {
+        const snapProgress = (finishProgress - 0.7) / 0.3;
+        const easeSnap = 1 - Math.pow(1 - snapProgress, 3);
+
+        const baseRotations = Math.floor(this.currentRotation / (Math.PI * 2));
+        const localTarget = targetRotation + baseRotations * Math.PI * 2;
+
+        const diff1 = localTarget - this.currentRotation;
+        const diff2 = localTarget + Math.PI * 2 - this.currentRotation;
+        const diff3 = localTarget - Math.PI * 2 - this.currentRotation;
+
+        let shortestDiff = diff1;
+        if (Math.abs(diff2) < Math.abs(shortestDiff)) shortestDiff = diff2;
+        if (Math.abs(diff3) < Math.abs(shortestDiff)) shortestDiff = diff3;
+
+        const slowRotation = SPIN_SPEED * delta * 0.2;
+        this.currentRotation += slowRotation + shortestDiff * easeSnap * 0.15;
+      }
+
+      const scaleX = Math.cos(this.currentRotation);
+
+      let displaySide: CoinSide;
+      const normalizedAngle =
+        ((this.currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+
+      if (
+        normalizedAngle < Math.PI / 2 ||
+        normalizedAngle > (3 * Math.PI) / 2
+      ) {
+        displaySide = CoinSide.HEADS;
+      } else {
+        displaySide = CoinSide.TAILS;
+      }
+
+      if (finishProgress >= 1) {
+        this.isFlipping = false;
+        this.currentSide = this.targetSide;
+        this.coinSprite.y = 0;
+        this.currentRotation = targetRotation;
+        this.updateCoinDisplay(this.targetSide, 1);
+
+        if (this.flipResolve) {
+          this.flipResolve();
+          this.flipResolve = null;
+        }
+      } else {
+        this.updateCoinDisplay(displaySide, Math.abs(scaleX) || 0.1);
+      }
+    } else {
+      this.currentRotation += SPIN_SPEED * delta;
+      const scaleX = Math.cos(this.currentRotation);
+
+      let displaySide: CoinSide;
+      const normalizedAngle =
+        ((this.currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+
+      if (
+        normalizedAngle < Math.PI / 2 ||
+        normalizedAngle > (3 * Math.PI) / 2
+      ) {
+        displaySide = CoinSide.HEADS;
+      } else {
+        displaySide = CoinSide.TAILS;
+      }
+
+      this.updateCoinDisplay(displaySide, Math.abs(scaleX) || 0.1);
+    }
   }
 
   setSide(side: CoinSideType): void {

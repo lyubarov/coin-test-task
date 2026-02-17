@@ -107,11 +107,13 @@ export class CoinTossGame {
 
       this.loadingIndicator.hide();
 
-      await animationPromise;
-
       if (response.result !== choice) {
-        await this.coin.flip(response.result);
+        this.coin.setTargetSide(response.result);
       }
+
+      this.coin.finishFlip();
+
+      await animationPromise;
 
       this.gameState = GameState.SHOWING_RESULT;
       const isWin = this.playerChoice === response.result;
